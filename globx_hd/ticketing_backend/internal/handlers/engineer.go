@@ -26,7 +26,7 @@ func IsEngineer(c *gin.Context) bool {
 	return user.RoleID == 3
 }
 
-// Engineer: List tickets assigned to the logged-in engineer
+// Engineer: List tickets assigned to the logged-in engineer (or all tickets if scope=all)
 func EngineerListTicketsHandler(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !IsEngineer(c) {
@@ -35,14 +35,35 @@ func EngineerListTicketsHandler(db *gorm.DB) gin.HandlerFunc {
 		}
 		userVal, _ := c.Get("user")
 		user := userVal.(models.User)
+		query := db.Preload("Engineer").Preload("Product").Preload("Contact.Account").Preload("Account").Order("created_at DESC")
+		if c.Query("scope") != "all" {
+			query = query.Where("assigned_engineer = ?", user.ID)
+		}
 		var tickets []models.Ticket
-		if err := db.Where("assigned_engineer = ?", user.ID).Preload("Engineer").Preload("Product").Preload("Contact.Account").Preload("Account").Order("created_at DESC").Find(&tickets).Error; err != nil {
+		if err := query.Find(&tickets).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch tickets"})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"tickets": tickets})
 	}
 }
+
+// Engineer: List all tickets across the system (Read-Only overview)
+func EngineerListAllTicketsHandler(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !IsEngineer(c) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			return
+		}
+		var tickets []models.Ticket
+		if err := db.Preload("Engineer").Preload("Product").Preload("Contact.Account").Preload("Account").Order("created_at DESC").Find(&tickets).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not fetch tickets"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"tickets": tickets})
+	}
+}
+
 
 // Engineer: Change status of assigned ticket from OPEN to RESOLVED only
 func EngineerChangeStatusHandler(db *gorm.DB) gin.HandlerFunc {

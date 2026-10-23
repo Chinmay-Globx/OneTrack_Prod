@@ -183,6 +183,7 @@ func SetupRouter(db *gorm.DB, hub *ws.Hub) *gin.Engine {
 	// Engineer module routes
 	r.POST("/engineer/tickets", handlers.AuthMiddleware(db), handlers.EngineerCreateTicketHandler(db))
 	r.GET("/engineer/tickets", handlers.AuthMiddleware(db), handlers.EngineerListTicketsHandler(db))
+	r.GET("/engineer/all-tickets", handlers.AuthMiddleware(db), handlers.EngineerListAllTicketsHandler(db))
 	r.PATCH("/engineer/tickets/:id/status", handlers.AuthMiddleware(db), handlers.EngineerChangeStatusHandler(db))
 
 	// Engineer task routes

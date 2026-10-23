@@ -38,6 +38,9 @@ func main() {
 	// Check notification system
 	utils.CheckNotificationTables(config.DB)
 
+	// Automatically seed demo users & roles if missing
+	utils.AutoSeedDemoData(config.DB)
+
 	// Initialize WebSocket hub for real-time notifications
 	log.Println("🔌 Initializing WebSocket Hub...")
 	hub := websocket.NewHub()

@@ -48,6 +48,16 @@
         </div>
 
         <div v-else-if="ticket" class="divide-y divide-gray-200">
+          <!-- Read-Only Mode Banner if not assigned to this engineer -->
+          <div v-if="!isAssignedToMe" class="p-3 mx-4 my-3 bg-amber-50 border border-amber-200 rounded-md text-amber-800 text-xs flex items-start gap-2">
+            <svg class="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+            </svg>
+            <div>
+              <span class="font-semibold">View-Only Mode:</span> Assigned to <strong>{{ getEngineerName(ticket) }}</strong>. Status cannot be modified.
+            </div>
+          </div>
+
           <!-- Ticket Properties (No edit icon for engineers) -->
           <PropertySection 
             title="Ticket Properties" 
@@ -97,13 +107,27 @@
               <div>
                 <span class="text-xs text-gray-500 uppercase tracking-wide">Status</span>
                 <div class="mt-1">
-                  <!-- Status badge with click to change -->
+                  <!-- Status badge with click to change (only for assigned engineer) -->
                   <button
+                    v-if="isAssignedToMe"
                     @click="openStatusChangeModal"
                     :class="`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium hover:opacity-80 transition-opacity cursor-pointer ${getStatusBadgeClass(ticket.ticket_status)}`"
+                    title="Click to update status"
                   >
                     {{ ticket.ticket_status }}
+                    <svg class="w-3 h-3 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
                   </button>
+                  <!-- Read-only status badge when assigned to another engineer -->
+                  <span
+                    v-else
+                    :class="`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium cursor-default ${getStatusBadgeClass(ticket.ticket_status)}`"
+                    title="Read-only status (assigned to another engineer)"
+                  >
+                    {{ ticket.ticket_status }}
+                    <span class="ml-1 text-[10px] text-gray-500 font-normal">(View only)</span>
+                  </span>
                 </div>
               </div>
               <div>
@@ -247,6 +271,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { fetchTicketFullDetails } from '../../api/tickets'
 import { changeEngineerTicketStatus } from '../../api/engineer'
 import { formatDateTime } from '../../utils/date'
+import { useAuthStore } from '../../stores/auth'
 import ConversationTab from '../shared/tabs/ConversationTab.vue'
 import CallsTab from '../shared/tabs/CallsTab.vue'
 import ApprovalsTab from '../shared/tabs/ApprovalsTab.vue'
@@ -259,12 +284,19 @@ import StatusChangeModal from '../shared/StatusChangeModal.vue'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 // Reactive state
 const ticket = ref(null)
 const loading = ref(false)
 const error = ref('')
 const activeTab = ref('conversation')
+
+// Check if this ticket is assigned to the logged-in engineer
+const isAssignedToMe = computed(() => {
+  if (!ticket.value || !auth.user) return false
+  return Number(ticket.value.assigned_engineer) === Number(auth.user.id)
+})
 
 // Notification state
 const notification = ref({
@@ -378,12 +410,20 @@ const loadTicketData = async () => {
 
 // Open status change modal
 const openStatusChangeModal = () => {
+  if (!isAssignedToMe.value) {
+    showNotification('error', 'Read-Only Mode', 'You can only update status for tickets assigned to you.')
+    return
+  }
   preSelectedStatusForModal.value = '' // Clear any pre-selected status
   showStatusChangeModal.value = true
 }
 
 // Open status change modal with pre-selected status
 const openStatusChangeModalWithStatus = (preSelectedStatus) => {
+  if (!isAssignedToMe.value) {
+    showNotification('error', 'Read-Only Mode', 'You can only update status for tickets assigned to you.')
+    return
+  }
   preSelectedStatusForModal.value = preSelectedStatus
   showStatusChangeModal.value = true
 }
@@ -391,6 +431,11 @@ const openStatusChangeModalWithStatus = (preSelectedStatus) => {
 // Handle status change with remarks (engineers can change status)
 const handleStatusChange = async (changeData) => {
   if (!ticket.value || !changeData.status) return
+  if (!isAssignedToMe.value) {
+    showNotification('error', 'Read-Only Mode', 'You cannot change status for tickets not assigned to you.')
+    return
+  }
+
   
   try {
     await changeEngineerTicketStatus(ticket.value.id, changeData.status, changeData.remarks)

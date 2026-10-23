@@ -6,6 +6,12 @@ export async function fetchEngineerTickets() {
   return res.data;
 }
 
+// Fetch all organization tickets for engineer (view-only mode)
+export async function fetchAllTicketsForEngineer() {
+  const res = await api.get('/engineer/all-tickets');
+  return res.data;
+}
+
 export async function resolveEngineerTicket(ticketId) {
   const res = await api.patch(`/engineer/tickets/${ticketId}/status`, { status: 'RESOLVED' });
   return res.data;

@@ -87,7 +87,7 @@ const managerLinks = [
 const engineerLinks = [
   { label: 'Dashboard', path: '/dashboard', icon: HomeIcon },
   { label: 'Raise Ticket', path: '/engineer/raise-ticket', icon: PlusCircleIcon },
-  { label: 'Assigned Tickets', path: '/engineer/tickets', icon: TicketIcon },
+  { label: 'Tickets', path: '/engineer/tickets', icon: TicketIcon },
   { label: 'Assigned Tasks', path: '/engineer/tasks', icon: ClipboardDocumentListIcon },
   feedbackLink,
 ];
